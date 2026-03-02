@@ -1,0 +1,281 @@
+// FREDD document library layout: left tree + main content (camelCase for module)
+@import '~@fluentui/react/dist/sass/References.scss';
+
+.freddNavigationDoclib {
+  min-height: 400px;
+  font-family: $ms-font-family-west-european, 'Segoe UI', sans-serif;
+}
+
+.freddLayout {
+  display: flex;
+  gap: 16px;
+  min-height: 400px;
+}
+
+.freddAside {
+  flex: 0 0 280px;
+  border-right: 1px solid $ms-color-neutralTertiaryAlt;
+  padding: 12px;
+  overflow-y: auto;
+  background: $ms-color-neutralLighter;
+}
+
+.freddMain {
+  flex: 1;
+  min-width: 0;
+  padding: 12px;
+}
+
+.freddMainHeader {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 12px;
+}
+
+.freddTitle {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 600;
+}
+
+.freddActions {
+  display: flex;
+  gap: 8px;
+}
+
+.freddBtn {
+  padding: 6px 12px;
+  cursor: pointer;
+  border: 1px solid $ms-color-neutralTertiary;
+  background: $ms-color-white;
+  border-radius: 2px;
+  font-size: 14px;
+  &:hover:not(:disabled) {
+    background: $ms-color-neutralLighter;
+  }
+  &:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+  }
+}
+
+.freddBtnUpload {
+  background: $ms-color-themePrimary;
+  color: $ms-color-white;
+  border-color: $ms-color-themePrimary;
+  &:hover:not(:disabled) {
+    background: $ms-color-themeDark;
+    border-color: $ms-color-themeDark;
+  }
+}
+
+.freddError {
+  color: $ms-color-redDark;
+  margin-bottom: 8px;
+  font-size: 13px;
+}
+
+.freddTreeMessage {
+  font-size: 13px;
+  color: $ms-color-neutralSecondary;
+}
+
+.freddCount {
+  margin-bottom: 8px;
+  font-size: 13px;
+  color: $ms-color-neutralSecondary;
+}
+
+.freddTableWrap {
+  overflow-x: auto;
+  border: 1px solid $ms-color-neutralTertiaryAlt;
+}
+
+.freddDocTable {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+  th, td {
+    padding: 6px 10px;
+    text-align: left;
+    border-bottom: 1px solid $ms-color-neutralTertiaryAlt;
+  }
+  th {
+    font-weight: 600;
+    background: $ms-color-neutralLighter;
+  }
+  td a {
+    color: $ms-color-themePrimary;
+    text-decoration: none;
+    &:hover { text-decoration: underline; }
+  }
+}
+
+.freddMetaCol {
+  max-width: 320px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.freddDocsLoading {
+  padding: 24px;
+  color: $ms-color-neutralSecondary;
+}
+
+.freddUploadForm {
+  padding: 4px 0;
+}
+
+.freddUploadFormTitle {
+  margin: 0 0 12px 0;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.freddUploadFormRow {
+  margin-bottom: 10px;
+  label {
+    display: block;
+    font-size: 13px;
+    margin-bottom: 4px;
+    color: $ms-color-neutralPrimary;
+  }
+}
+
+.freddUploadInput {
+  padding: 6px 8px;
+  font-size: 14px;
+  border: 1px solid $ms-color-neutralTertiary;
+  border-radius: 2px;
+  min-width: 180px;
+  width: 100%;
+  max-width: 420px;
+}
+
+.freddUploadInputSelected {
+  background: $ms-color-themeLighter;
+  border-color: $ms-color-themePrimary;
+  color: $ms-color-neutralPrimary;
+}
+
+.freddUploadMeta {
+  font-size: 13px;
+  color: $ms-color-neutralSecondary;
+}
+
+.freddMetadataPickerRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 520px;
+}
+
+.freddUploadFormActions {
+  margin-top: 12px;
+  display: flex;
+  gap: 8px;
+}
+
+.freddDrawerBody {
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+}
+
+.freddDrawerHint {
+  font-size: 13px;
+  color: $ms-color-neutralSecondary;
+  margin-bottom: 8px;
+}
+
+.freddDrawerActions {
+  margin-top: 12px;
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+}
+
+.freddTreeContainer {
+  margin-bottom: 12px;
+}
+
+.freddTreeHeader {
+  font-weight: 600;
+  margin-bottom: 8px;
+  font-size: 14px;
+}
+
+.freddTreeList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.freddTreeNode {
+  margin: 0;
+}
+
+.freddTreeNodeInner {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 0;
+  cursor: pointer;
+  border-radius: 2px;
+  &:hover {
+    background: $ms-color-neutralLight;
+  }
+}
+
+.freddTreeNodeSelected .freddTreeNodeInner,
+.freddTreeNodeApplied .freddTreeNodeInner {
+  background: $ms-color-themeLighter;
+  border-left: 3px solid $ms-color-themePrimary;
+  font-weight: 600;
+  margin-left: -3px;
+  padding-left: 7px;
+}
+
+.freddTreeExpand {
+  width: 16px;
+  cursor: pointer;
+  user-select: none;
+  font-size: 10px;
+}
+
+.freddTreeLabel {
+  flex: 1;
+}
+
+.freddKeyFilters {
+  margin-top: 12px;
+  display: flex;
+  gap: 8px;
+}
+
+.freddBtnApply {
+  padding: 4px 12px;
+  font-size: 13px;
+  cursor: pointer;
+  border: 1px solid $ms-color-themePrimary;
+  background: $ms-color-themePrimary;
+  color: $ms-color-white;
+  border-radius: 2px;
+  &:hover {
+    background: $ms-color-themeDark;
+  }
+}
+
+.freddBtnClear {
+  padding: 4px 12px;
+  font-size: 13px;
+  cursor: pointer;
+  border: 1px solid $ms-color-neutralTertiary;
+  background: $ms-color-white;
+  border-radius: 2px;
+  &:hover {
+    background: $ms-color-neutralLighter;
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/spfx-build/spfx-serve.schema.json",
+  "port": 4321,
+  "https": true,
+  "initialPage": "https://alrafaydevelopment.sharepoint.com/sites/FREDD-Practice-Site/_layouts/workbench.aspx"
+}
