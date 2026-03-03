@@ -161,6 +161,18 @@ function getMetadataNavigationDisplay(
   item: Record<string, unknown>,
   metadataCol: string
 ): string | undefined {
+  const taxCatchAll = item.TaxCatchAll as Array<{ Id: number; Term: string; Path?: string }> | undefined;
+  if (taxCatchAll && Array.isArray(taxCatchAll) && taxCatchAll.length > 0) {
+    const first = taxCatchAll[0];
+    if (first.Path && String(first.Path).trim() !== "") {
+      return String(first.Path).trim();
+    }
+    if (first.Term && String(first.Term).trim() !== "") {
+      return String(first.Term).trim();
+    }
+  }
+
+  // Fallback: FieldValuesAsText (may be a WssId number for managed metadata — filtered out)
   const textValues = item.FieldValuesAsText as Record<string, unknown> | undefined;
   const encodedMetadataCol = metadataCol.replace(/_/g, "_x005f_");
   const textDisplay = textValues
@@ -170,39 +182,18 @@ function getMetadataNavigationDisplay(
     return textDisplay.trim();
   }
 
+  // Fallback: raw field value
   const metaVal = item[metadataCol];
   if (typeof metaVal === "string" && metaVal.trim() !== "" && !isJustNumber(metaVal)) {
     return metaVal.trim();
   }
-
   if (metaVal && typeof metaVal === "object") {
-    const obj = metaVal as Record<string, unknown>;
-    const label = obj.Label as string | undefined;
-    if (label !== undefined && label !== null && String(label).trim() !== "" && !isJustNumber(String(label))) {
+    const label = (metaVal as Record<string, unknown>).Label as string | undefined;
+    if (label && String(label).trim() !== "" && !isJustNumber(String(label))) {
       return String(label).trim();
     }
-
-    const wssId = obj.WssId as number | undefined;
-    const taxCatchAll = item.TaxCatchAll as Array<{ Id: number; Term: string }> | undefined;
-    if (taxCatchAll && Array.isArray(taxCatchAll) && wssId !== undefined) {
-      for (let i = 0; i < taxCatchAll.length; i++) {
-        const t = taxCatchAll[i];
-        if (t && (t.Id === wssId || Number(t.Id) === Number(wssId))) {
-          return t.Term || undefined;
-        }
-      }
-    }
   }
 
-  // If the taxonomy field value is null, still fall back to TaxCatchAll
-  const taxCatchAll = item.TaxCatchAll as Array<{ Id: number; Term: string; Path?: string }> | undefined;
-  if (taxCatchAll && Array.isArray(taxCatchAll) && taxCatchAll.length > 0) {
-    const first = taxCatchAll[0];
-    if (first.Path && String(first.Path).trim() !== "") {
-      return String(first.Path).trim();
-    }
-    return first.Term || undefined;
-  }
   return undefined;
 }
 
@@ -225,9 +216,6 @@ function mapItemToDocument(item: Record<string, unknown>, metadataCol: string): 
   };
 }
 
-/**
- * Taxonomy value format for REST API (managed metadata).
- */
 export interface ITaxonomyFieldValue {
   __metadata?: { type: string };
   Label: string;
@@ -235,21 +223,6 @@ export interface ITaxonomyFieldValue {
   WssId: number;
 }
 
-function toSharePointDateTime(value: string | undefined): string | undefined {
-  if (!value) return undefined;
-  const raw = value.trim();
-  if (!raw) return undefined;
-  const parsed = new Date(raw + "T00:00:00");
-  if (isNaN(parsed.getTime())) {
-    return undefined;
-  }
-  return (parsed.getMonth() + 1) + "/" + parsed.getDate() + "/" + parsed.getFullYear();
-}
-
-/**
- * Upload a file and set required fields: DocumentDate, ExpirationDate, Metadata_x0020_Navigation (managed metadata).
- * termId = term GUID, termLabel = display path/label (same term set as tree).
- */
 export async function uploadDocument(
   listTitle: string,
   file: File,
@@ -260,50 +233,58 @@ export async function uploadDocument(
   termLabel: string,
   metadataColumnInternalName: string
 ): Promise<IFreddDocument> {
-  const list = sp.web.lists.getByTitle(listTitle);
-  const libraryRoot = list.rootFolder;
+  // Resolve the server-relative URL of the library root folder
+  const rootFolderData = await sp.web.lists.getByTitle(listTitle).rootFolder
+    .select("ServerRelativeUrl")
+    .get() as { ServerRelativeUrl: string };
+  const rootUrl = rootFolderData.ServerRelativeUrl;
+  const targetUrl = folderPath && folderPath.trim()
+    ? `${rootUrl}/${folderPath.trim()}`
+    : rootUrl;
 
-  const targetFolderPath = folderPath && folderPath.trim() ? folderPath.trim() : "";
-  const fullPath = targetFolderPath ? `${targetFolderPath}/${file.name}` : file.name;
+  // Upload via addUsingPath (supports Overwrite and works with server-relative URLs)
+  const fileResult = await sp.web
+    .getFolderByServerRelativePath(targetUrl)
+    .files.addUsingPath(file.name, file, { Overwrite: true });
 
-  const result = await libraryRoot.files.add(fullPath, file, true);
-
-  const listItemData = await result.file.listItemAllFields
-    .select("Id", "Title", "FileRef", "FileLeafRef", "Created", "DocumentDate", "ExpirationDate")
-    .get() as Record<string, unknown>;
-  const itemId = (listItemData.Id ?? listItemData.ID) as number;
+  // Get the list item bound to this file and resolve its Id
+  const item = await fileResult.file.getItem();
+  const itemData = await item.select("Id").get() as { Id: number };
+  const itemId = itemData.Id;
 
   const termLeafLabel = termLabel.indexOf(":") >= 0
     ? termLabel.substring(termLabel.lastIndexOf(":") + 1).trim()
     : termLabel.trim();
 
-  const normalizedDocumentDate = toSharePointDateTime(documentDate);
-  const normalizedExpirationDate = toSharePointDateTime(expirationDate);
+  const listItem = sp.web.lists.getByTitle(listTitle).items.getById(itemId);
 
-  // 1) Taxonomy field: must use item.update() with __metadata object (PnP v2 REST)
-  const taxPayload: Record<string, unknown> = {};
-  taxPayload[metadataColumnInternalName] = {
-    __metadata: { type: "SP.Taxonomy.TaxonomyFieldValue" },
-    Label: termLeafLabel,
-    TermGuid: termId,
-    WssId: "-1"
-  };
-  await list.items.getById(itemId).update(taxPayload);
+  const formValues: Array<{ FieldName: string; FieldValue: string }> = [
+    {
+      FieldName: metadataColumnInternalName,
+      FieldValue: `${termLeafLabel}|${termId};`,
+    }
+  ];
 
-  // 2) Date fields: use validateUpdateListItem (reliable for simple field types)
-  const formValues: Array<{ FieldName: string; FieldValue: string }> = [];
-  if (normalizedDocumentDate) {
-    formValues.push({ FieldName: "DocumentDate", FieldValue: normalizedDocumentDate });
+  if (documentDate && documentDate.trim()) {
+    const d = new Date(documentDate + "T00:00:00");
+    if (!isNaN(d.getTime())) {
+      formValues.push({ FieldName: "DocumentDate", FieldValue: `${d.getMonth() + 1}/${d.getDate()}/${d.getFullYear()}` });
+    }
   }
-  if (normalizedExpirationDate) {
-    formValues.push({ FieldName: "ExpirationDate", FieldValue: normalizedExpirationDate });
-  }
-  if (formValues.length > 0) {
-    await list.items.getById(itemId).validateUpdateListItem(formValues, true);
+  if (expirationDate && expirationDate.trim()) {
+    const d = new Date(expirationDate + "T00:00:00");
+    if (!isNaN(d.getTime())) {
+      formValues.push({ FieldName: "ExpirationDate", FieldValue: `${d.getMonth() + 1}/${d.getDate()}/${d.getFullYear()}` });
+    }
   }
 
-  if (normalizedDocumentDate) listItemData.DocumentDate = normalizedDocumentDate;
-  if (normalizedExpirationDate) listItemData.ExpirationDate = normalizedExpirationDate;
-  listItemData[metadataColumnInternalName] = termLabel;
-  return mapItemToDocument(listItemData, metadataColumnInternalName);
+  await listItem.validateUpdateListItem(formValues, false);
+
+  // Re-fetch item fields to build the typed return value
+  const itemFields = await listItem
+    .select("Id", "Title", "FileRef", "FileLeafRef", "Created", "DocumentDate", "ExpirationDate")
+    .get() as Record<string, unknown>;
+  itemFields[metadataColumnInternalName] = termLabel;
+
+  return mapItemToDocument(itemFields, metadataColumnInternalName);
 }
