@@ -279,3 +279,215 @@
     background: $ms-color-neutralLighter;
   }
 }
+
+// ── Toast ──────────────────────────────────────────────────────────────────
+.freddToast {
+  position: sticky;
+  top: 0;
+  z-index: 200;
+  margin-bottom: 8px;
+}
+
+// ── Upload button (Fluent PrimaryButton override) ──────────────────────────
+.freddUploadBtn {
+  min-width: 100px;
+}
+
+// ── Message bar in main content ────────────────────────────────────────────
+.freddMsgBar {
+  margin-bottom: 10px;
+}
+
+// ── Document table rows ─────────────────────────────────────────────────────
+.freddDocRow {
+  &:hover td {
+    background: $ms-color-neutralLighter;
+  }
+}
+
+.freddNameCell {
+  max-width: 280px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  a {
+    color: $ms-color-themePrimary;
+    text-decoration: none;
+    &:hover { text-decoration: underline; }
+  }
+}
+
+.freddEmptyRow {
+  text-align: center;
+  color: $ms-color-neutralSecondary;
+  padding: 24px 10px !important;
+  font-style: italic;
+}
+
+// ── Status badges ───────────────────────────────────────────────────────────
+.freddBadge {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 10px;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 18px;
+}
+
+.freddBadgeApproved {
+  background: #dff6dd;
+  color: #107c10;
+}
+
+.freddBadgePending {
+  background: #fff4ce;
+  color: #7a5700;
+}
+
+// ── Upload dialog body ──────────────────────────────────────────────────────
+.freddUploadBody {
+  padding: 4px 0 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.freddUploadErrorBar {
+  margin-bottom: 0;
+}
+
+// ── Drag-and-drop zone ──────────────────────────────────────────────────────
+.freddDropZone {
+  border: 2px dashed $ms-color-neutralTertiary;
+  border-radius: 6px;
+  padding: 28px 16px;
+  text-align: center;
+  cursor: pointer;
+  background: $ms-color-neutralLighter;
+  transition: border-color 0.15s, background 0.15s;
+  user-select: none;
+  &:hover {
+    border-color: $ms-color-themePrimary;
+    background: $ms-color-themeLighter;
+  }
+}
+
+.freddDropZoneOver {
+  border-color: $ms-color-themePrimary;
+  background: $ms-color-themeLighter;
+}
+
+.freddDropZoneSelected {
+  border-color: $ms-color-themePrimary;
+  background: $ms-color-themeLighter;
+  border-style: solid;
+}
+
+.freddDropIconWrap {
+  font-size: 28px;
+  margin-bottom: 6px;
+  line-height: 1;
+}
+
+.freddDropFileName {
+  font-size: 13px;
+  font-weight: 600;
+  color: $ms-color-neutralPrimary;
+  word-break: break-all;
+}
+
+.freddDropText {
+  font-size: 14px;
+  color: $ms-color-neutralPrimary;
+  margin-bottom: 4px;
+}
+
+.freddDropSub {
+  font-size: 12px;
+  color: $ms-color-neutralSecondary;
+}
+
+.freddDropLink {
+  color: $ms-color-themePrimary;
+  cursor: pointer;
+  text-decoration: underline;
+}
+
+// ── Form fields inside dialog ──────────────────────────────────────────────
+.freddFormField {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.freddFormLabel {
+  font-size: 13px;
+  font-weight: 600;
+  color: $ms-color-neutralPrimary;
+}
+
+.freddRequired {
+  color: $ms-color-redDark;
+}
+
+// ── Metadata term picker ────────────────────────────────────────────────────
+.freddMetaPickerRow {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.freddMetaPickerInput {
+  flex: 1;
+  padding: 6px 10px;
+  border: 1px solid $ms-color-neutralTertiary;
+  border-radius: 2px;
+  cursor: pointer;
+  min-height: 32px;
+  background: $ms-color-white;
+  font-size: 13px;
+  &:hover {
+    border-color: $ms-color-themePrimary;
+  }
+}
+
+.freddMetaPickerInputFilled {
+  border-color: $ms-color-themePrimary;
+  background: $ms-color-themeLighter;
+  font-weight: 600;
+}
+
+.freddPlaceholder {
+  color: $ms-color-neutralSecondary;
+}
+
+.freddMetaPath {
+  font-size: 11px;
+  color: $ms-color-neutralSecondary;
+  margin-top: 2px;
+  word-break: break-word;
+}
+
+// ── Two-column date row ─────────────────────────────────────────────────────
+.freddFormRow2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.freddDateInput {
+  padding: 6px 8px;
+  font-size: 13px;
+  border: 1px solid $ms-color-neutralTertiary;
+  border-radius: 2px;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+// ── Dialog action buttons row ───────────────────────────────────────────────
+.freddUploadActions {
+  display: flex;
+  gap: 8px;
+  padding-top: 4px;
+  border-top: 1px solid $ms-color-neutralTertiaryAlt;
+}
