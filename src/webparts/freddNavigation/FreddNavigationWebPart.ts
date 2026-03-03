@@ -34,7 +34,7 @@ export default class FreddNavigationWebPart extends BaseClientSideWebPart<IFredd
         documentLibraryTitle: this.properties.documentLibraryTitle ?? 'New Jersey',
         termGroupId: this.properties.termGroupId ?? 'd26fb31f-9b5d-4a0a-9f9f-c57a457ce8c2',
         termSetId: this.properties.termSetId ?? 'fdfec7a9-e12a-4ddf-bc68-c2a3e5c5fa91',
-        metadataColumnInternalName: this.properties.metadataColumnInternalName ?? 'Metadata_x0020_Navigation',
+        metadataColumnInternalName: this.properties.metadataColumnInternalName ?? 'Managed_x0020_Metadata',
         isDarkTheme: this._isDarkTheme,
         environmentMessage: this._environmentMessage,
         hasTeamsContext: !!this.context.sdks.microsoftTeams,
