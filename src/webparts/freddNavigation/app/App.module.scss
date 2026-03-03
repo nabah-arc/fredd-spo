@@ -90,20 +90,30 @@
 .freddTableWrap {
   overflow-x: auto;
   border: 1px solid $ms-color-neutralTertiaryAlt;
+  border-radius: 2px;
+  background: $ms-color-white;
 }
 
 .freddDocTable {
   width: 100%;
   border-collapse: collapse;
-  font-size: 13px;
+  font-size: 14px;
   th, td {
-    padding: 6px 10px;
+    padding: 8px 12px;
     text-align: left;
     border-bottom: 1px solid $ms-color-neutralTertiaryAlt;
   }
   th {
     font-weight: 600;
     background: $ms-color-neutralLighter;
+    color: $ms-color-neutralPrimary;
+    white-space: nowrap;
+  }
+  tbody tr:hover {
+    background: $ms-color-neutralLighterAlt;
+  }
+  tbody tr:last-child td {
+    border-bottom: none;
   }
   td a {
     color: $ms-color-themePrimary;
