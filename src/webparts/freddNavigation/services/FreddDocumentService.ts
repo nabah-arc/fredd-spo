@@ -33,14 +33,15 @@ export async function getDocuments(
   listTitle: string,
   metadataColumnInternalName: string,
   pathFilter: string | undefined,
-  top: number = 100
+  top: number = 100,
+  termId?: string
 ): Promise<IFreddDocument[]> {
   const list = sp.web.lists.getByTitle(listTitle);
   const selectFields = [
     "Id", "Title", "FileRef", "FileLeafRef", "ServerUrl",
     "Created", "Modified",
     "DocumentDate", "ExpirationDate",
-    "FieldValuesAsText/Author"
+    "Author/Title"
   ];
   if (metadataColumnInternalName) {
     selectFields.push(metadataColumnInternalName);
@@ -48,7 +49,7 @@ export async function getDocuments(
     selectFields.push("TaxCatchAll/Id", "TaxCatchAll/Term", "TaxCatchAll/Path");
   }
 
-  const expandFields = ["FieldValuesAsText"];
+  const expandFields = ["FieldValuesAsText", "Author"];
   if (metadataColumnInternalName) {
     expandFields.push("TaxCatchAll");
   }
@@ -67,7 +68,7 @@ export async function getDocuments(
   if (pathFilter && metadataColumnInternalName) {
     return items
       .map((item: Record<string, unknown>, index: number) => ({ item, mapped: mapped[index] }))
-      .filter(({ item, mapped: doc }) => matchesPathFilter(item, doc, metadataColumnInternalName, pathFilter))
+      .filter(({ item, mapped: doc }) => matchesPathFilter(item, doc, metadataColumnInternalName, pathFilter, termId))
       .map(({ mapped: doc }) => doc);
   }
 
@@ -85,69 +86,79 @@ function normalizeTaxonomyText(value: string): string {
     .trim();
 }
 
-function unique(values: (string | undefined)[]): string[] {
-  const seen: Record<string, true> = {};
-  const out: string[] = [];
-  for (let i = 0; i < values.length; i++) {
-    const v = values[i];
-    if (!v) continue;
-    const trimmed = String(v).trim();
-    if (!trimmed) continue;
-    const key = trimmed.toLowerCase();
-    if (!seen[key]) {
-      seen[key] = true;
-      out.push(trimmed);
+/**
+ * Extract TermGuid from a managed metadata field value.
+ * Handles both object form { TermGuid: "..." } and string token form "-1;#Label|Guid" or "Label|Guid".
+ */
+function extractTermGuid(raw: unknown): string | undefined {
+  if (!raw) return undefined;
+  if (typeof raw === "object") {
+    const guid = (raw as Record<string, unknown>).TermGuid as string | undefined;
+    if (guid) return guid.toLowerCase();
+  }
+  if (typeof raw === "string") {
+    const pipeIdx = raw.lastIndexOf("|");
+    if (pipeIdx >= 0) {
+      const candidate = raw.substring(pipeIdx + 1).replace(/;.*$/, "").trim();
+      if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(candidate)) {
+        return candidate.toLowerCase();
+      }
     }
   }
-  return out;
+  return undefined;
 }
 
 function matchesPathFilter(
   item: Record<string, unknown>,
   doc: IFreddDocument,
   metadataCol: string,
-  pathFilter: string
+  pathFilter: string,
+  termId?: string
 ): boolean {
   const filterRaw = pathFilter.trim();
   if (!filterRaw) return true;
 
-  const filterNorm = normalizeTaxonomyText(filterRaw);
-  const filterParts = filterRaw.split(":");
-  const filterLeaf = filterRaw.indexOf(":") >= 0
-    ? filterParts[filterParts.length - 1].trim().toLowerCase()
-    : filterRaw.toLowerCase();
+  // 1. Exact TermGuid match — most reliable, immune to label collisions across paths
+  if (termId) {
+    const rawColVal = item[metadataCol];
+    const guid = extractTermGuid(rawColVal);
+    if (guid !== undefined) {
+      return guid === termId.toLowerCase();
+    }
+    // Also try FieldValuesAsText token (sometimes the raw column is not expanded)
+    const textValues = item.FieldValuesAsText as Record<string, unknown> | undefined;
+    const encodedCol = metadataCol.replace(/_/g, "_x005f_");
+    const textToken = textValues
+      ? ((textValues[metadataCol] as string | undefined) || (textValues[encodedCol] as string | undefined))
+      : undefined;
+    const guidFromText = extractTermGuid(textToken);
+    if (guidFromText !== undefined) {
+      return guidFromText === termId.toLowerCase();
+    }
+  }
 
+  // 2. Exact full-path match against TaxCatchAll entries
+  const taxCatchAll = item.TaxCatchAll as Array<{ Term?: string; Path?: string }> | undefined;
+  if (taxCatchAll && Array.isArray(taxCatchAll)) {
+    for (let i = 0; i < taxCatchAll.length; i++) {
+      const entry = taxCatchAll[i];
+      if (entry.Path && entry.Path.trim() === filterRaw) return true;
+    }
+  }
+
+  // 3. Exact full-path match against the computed display value (also derived from TaxCatchAll[0].Path)
+  if (doc.metadataNavigation && doc.metadataNavigation.trim() === filterRaw) return true;
+
+  // 4. Normalized exact match against FieldValuesAsText
+  //    (some environments return only the leaf label here — skip if it differs from the full filter)
   const textValues = item.FieldValuesAsText as Record<string, unknown> | undefined;
   const encodedMetadataCol = metadataCol.replace(/_/g, "_x005f_");
-  const metaVal = item[metadataCol];
-  const taxCatchAll = item.TaxCatchAll as Array<{ Term?: string; Path?: string }> | undefined;
-
-  const candidates = unique([
-    doc.metadataNavigation,
-    textValues ? (textValues[metadataCol] as string | undefined) : undefined,
-    textValues ? (textValues[encodedMetadataCol] as string | undefined) : undefined,
-    typeof metaVal === "string" ? metaVal : undefined,
-    metaVal && typeof metaVal === "object" ? (metaVal as { Label?: string }).Label : undefined,
-    ...(taxCatchAll && Array.isArray(taxCatchAll)
-      ? taxCatchAll.reduce((arr: (string | undefined)[], t: { Term?: string; Path?: string }) => {
-          arr.push(t.Term, t.Path);
-          return arr;
-        }, [])
-      : [])
-  ]);
-
-  for (let i = 0; i < candidates.length; i++) {
-    const c = candidates[i];
-    const raw = c.toLowerCase();
-    const norm = normalizeTaxonomyText(c);
-
-    if (raw === filterRaw.toLowerCase() || norm === filterNorm) return true;
-    if (
-      norm.indexOf(filterNorm + ":") === 0 ||
-      norm.indexOf(":" + filterNorm + ":") >= 0 ||
-      norm.lastIndexOf(":" + filterNorm) === norm.length - (":" + filterNorm).length
-    ) return true;
-    if (raw === filterLeaf || raw.lastIndexOf(":" + filterLeaf) === raw.length - (":" + filterLeaf).length) return true;
+  const textDisplay = textValues
+    ? ((textValues[metadataCol] as string | undefined) || (textValues[encodedMetadataCol] as string | undefined))
+    : undefined;
+  if (textDisplay) {
+    const norm = normalizeTaxonomyText(textDisplay);
+    if (norm === normalizeTaxonomyText(filterRaw)) return true;
   }
 
   return false;
@@ -198,8 +209,8 @@ function getMetadataNavigationDisplay(
 }
 
 function mapItemToDocument(item: Record<string, unknown>, metadataCol: string): IFreddDocument {
-  const textValues = item.FieldValuesAsText as Record<string, unknown> | undefined;
-  const createdBy = textValues ? (textValues.Author as string | undefined) : undefined;
+  // Author is expanded as a lookup — read Title directly; FieldValuesAsText.Author returns WssId
+  const createdBy = (item.Author as { Title?: string } | undefined)?.Title;
   const metadataStr = getMetadataNavigationDisplay(item, metadataCol);
   return {
     id: item.Id as number,
@@ -216,6 +227,23 @@ function mapItemToDocument(item: Record<string, unknown>, metadataCol: string): 
   };
 }
 
+/**
+ * Check whether a file with the given name already exists in the library root.
+ * Used before upload to surface a friendly duplicate-file error.
+ */
+export async function checkFileExists(listTitle: string, fileName: string): Promise<boolean> {
+  const escaped = fileName.replace(/'/g, "''");
+  const items = await sp.web.lists.getByTitle(listTitle).items
+    .filter(`FileLeafRef eq '${escaped}'`)
+    .top(1)
+    .select("Id")
+    .get();
+  return items.length > 0;
+}
+
+/**
+ * Taxonomy value format for REST API (managed metadata).
+ */
 export interface ITaxonomyFieldValue {
   __metadata?: { type: string };
   Label: string;

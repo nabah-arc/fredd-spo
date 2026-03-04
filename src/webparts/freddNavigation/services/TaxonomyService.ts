@@ -43,31 +43,36 @@ function orderedTermToNode(term: IOrderedTermInfo, parentPath: string): ITreeNod
   return node;
 }
 
-/**
- * Load term set hierarchy as a tree for left navigation.
- * Uses in-memory cache (30 min) to avoid repeated API calls.
- */
 export async function getTermSetTree(
   termGroupId: string,
   termSetId: string,
-  useCache: boolean = true
+  useCache: boolean = true,
+  rootTermId?: string
 ): Promise<ITreeNode[]> {
   const cacheKey = termGroupId + '_' + termSetId;
+  let fullData: ITreeNode[];
+
   if (useCache && cache.key === cacheKey && Date.now() < cache.expiry) {
-    return cache.data;
+    fullData = cache.data;
+  } else {
+    const tree = await sp.termStore
+      .groups.getById(termGroupId)
+      .sets.getById(termSetId)
+      .getAllChildrenAsOrderedTree();
+    fullData = (tree || []).map((t: IOrderedTermInfo) => orderedTermToNode(t, ''));
+
+    const next = { key: cacheKey, data: fullData, expiry: Date.now() + CACHE_MS };
+    cache.key = next.key;
+    cache.data = next.data;
+    cache.expiry = next.expiry;
   }
 
-  const tree = await sp.termStore
-    .groups.getById(termGroupId)
-    .sets.getById(termSetId)
-    .getAllChildrenAsOrderedTree();
-  const data = (tree || []).map((t: IOrderedTermInfo) => orderedTermToNode(t, ''));
+  if (rootTermId) {
+    const rootNode = findNodeById(fullData, rootTermId);
+    return rootNode ? rootNode.children : fullData;
+  }
 
-  const next = { key: cacheKey, data: data, expiry: Date.now() + CACHE_MS };
-  cache.key = next.key;
-  cache.data = next.data;
-  cache.expiry = next.expiry;
-  return data;
+  return fullData;
 }
 
 /**
@@ -78,6 +83,20 @@ export function findNodeByPath(nodes: ITreeNode[], path: string): ITreeNode | un
     const n = nodes[i];
     if (n.path === path) return n;
     const found = findNodeByPath(n.children, path);
+    if (found) return found;
+  }
+  return undefined;
+}
+
+/**
+ * Find a tree node by its term GUID.
+ */
+export function findNodeById(nodes: ITreeNode[], id: string): ITreeNode | undefined {
+  const lower = id.toLowerCase();
+  for (let i = 0; i < nodes.length; i++) {
+    const n = nodes[i];
+    if (n.id.toLowerCase() === lower) return n;
+    const found = findNodeById(n.children, id);
     if (found) return found;
   }
   return undefined;

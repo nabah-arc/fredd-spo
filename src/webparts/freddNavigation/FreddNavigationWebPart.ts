@@ -18,6 +18,7 @@ export interface IFreddNavigationWebPartProps {
   documentLibraryTitle: string;
   termGroupId: string;
   termSetId: string;
+  rootTermId: string;
   metadataColumnInternalName: string;
 }
 
@@ -34,6 +35,9 @@ export default class FreddNavigationWebPart extends BaseClientSideWebPart<IFredd
         documentLibraryTitle: this.properties.documentLibraryTitle ?? 'New Jersey',
         termGroupId: this.properties.termGroupId ?? 'd26fb31f-9b5d-4a0a-9f9f-c57a457ce8c2',
         termSetId: this.properties.termSetId ?? 'fdfec7a9-e12a-4ddf-bc68-c2a3e5c5fa91',
+        // rootTermId: this.properties.rootTermId ?? 'cb6dd648-afc4-4a5c-b3ea-9761fea1c7a6',
+        
+        rootTermId: this.properties.rootTermId ?? 'e4b094a8-9f47-4b74-ba25-ab8ad6b9b665',
         metadataColumnInternalName: this.properties.metadataColumnInternalName ?? 'Managed_x0020_Metadata',
         isDarkTheme: this._isDarkTheme,
         environmentMessage: this._environmentMessage,
@@ -145,6 +149,10 @@ export default class FreddNavigationWebPart extends BaseClientSideWebPart<IFredd
                 }),
                 PropertyPaneTextField('termSetId', {
                   label: 'Term set ID (GUID)'
+                }),
+                PropertyPaneTextField('rootTermId', {
+                  label: 'Root term ID (GUID)',
+                  description: 'Display only children of this term. Leave blank to show entire term set.'
                 })
               ]
             }

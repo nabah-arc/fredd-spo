@@ -22,6 +22,7 @@ export interface IFreddNavigationProps {
   documentLibraryTitle: string;
   termGroupId: string;
   termSetId: string;
+  rootTermId?: string;
   metadataColumnInternalName: string;
   isDarkTheme: boolean;
   environmentMessage: string;
@@ -40,6 +41,7 @@ export default function FreddNavigation(props: IFreddNavigationProps): React.Rea
     documentLibraryTitle,
     termGroupId,
     termSetId,
+    rootTermId,
     metadataColumnInternalName
   } = props;
 
@@ -49,6 +51,7 @@ export default function FreddNavigation(props: IFreddNavigationProps): React.Rea
 
   const [selectedPath, setSelectedPath] = React.useState<string | undefined>(undefined);
   const [appliedPath, setAppliedPath] = React.useState<string | undefined>(undefined);
+  const [appliedTermId, setAppliedTermId] = React.useState<string | undefined>(undefined);
 
   const [documents, setDocuments] = React.useState<IFreddDocument[]>([]);
   const [docsLoading, setDocsLoading] = React.useState(false);
@@ -84,13 +87,13 @@ export default function FreddNavigation(props: IFreddNavigationProps): React.Rea
     let cancelled = false;
     setTreeLoading(true);
     setTreeError(null);
-    getTermSetTree(termGroupId, termSetId, true)
+    getTermSetTree(termGroupId, termSetId, true, rootTermId || undefined)
       .then(nodes => { if (!cancelled) { setTreeNodes(nodes); setTreeError(null); } })
       .catch(err => { if (!cancelled) { setTreeError(err instanceof Error ? err.message : 'Failed to load term tree'); setTreeNodes([]); } })
       .then(() => { if (!cancelled) setTreeLoading(false); })
       .catch(() => { /* */ });
     return () => { cancelled = true; };
-  }, [termGroupId, termSetId, hasTermConfig]);
+  }, [termGroupId, termSetId, hasTermConfig, rootTermId]);
 
   // Load documents
   React.useEffect(() => {
@@ -98,22 +101,29 @@ export default function FreddNavigation(props: IFreddNavigationProps): React.Rea
     let cancelled = false;
     setDocsLoading(true);
     setDocsError(null);
-    getDocuments(documentLibraryTitle, metadataColumnInternalName, appliedPath, 200)
+    getDocuments(documentLibraryTitle, metadataColumnInternalName, appliedPath, 200, appliedTermId)
       .then(items => { if (!cancelled) { setDocuments(items); setDocsError(null); } })
       .catch(err => { if (!cancelled) { setDocsError(err instanceof Error ? err.message : 'Failed to load documents'); setDocuments([]); } })
       .then(() => { if (!cancelled) setDocsLoading(false); })
       .catch(() => { /* */ });
     return () => { cancelled = true; };
-  }, [documentLibraryTitle, metadataColumnInternalName, appliedPath]);
+  }, [documentLibraryTitle, metadataColumnInternalName, appliedPath, appliedTermId]);
 
   const handleSelectPath = (path: string | undefined): void => {
     setSelectedPath(path);
     setAppliedPath(path);
+    if (path) {
+      const node = findNodeByPath(treeNodes, path);
+      setAppliedTermId(node ? node.id : undefined);
+    } else {
+      setAppliedTermId(undefined);
+    }
   };
 
   const handleClear = (): void => {
     setSelectedPath(undefined);
     setAppliedPath(undefined);
+    setAppliedTermId(undefined);
   };
 
   const resetUploadForm = (): void => {
@@ -181,7 +191,7 @@ export default function FreddNavigation(props: IFreddNavigationProps): React.Rea
       setShowUploadDialog(false);
       resetUploadForm();
       showToast(`"${uploadedName}" uploaded successfully.`, MessageBarType.success);
-      getDocuments(documentLibraryTitle, metadataColumnInternalName, appliedPath, 200)
+      getDocuments(documentLibraryTitle, metadataColumnInternalName, appliedPath, 200, appliedTermId)
         .then(setDocuments).catch(() => { /* */ });
     } catch (err) {
       setUploadError(err instanceof Error ? err.message : 'Upload failed. Please try again.');
@@ -278,7 +288,7 @@ export default function FreddNavigation(props: IFreddNavigationProps): React.Rea
 
           {docsLoading ? (
             <div className={styles.freddDocsLoading}>
-              <Spinner size={SpinnerSize.medium} label="Loading documentsâ€¦" />
+              <Spinner size={SpinnerSize.medium} label="Loading documents" />
             </div>
           ) : (
             <>
@@ -393,7 +403,7 @@ export default function FreddNavigation(props: IFreddNavigationProps): React.Rea
               >
                 {uploadTermLabel
                   ? <span title={uploadTermLabel}>{leafLabel(uploadTermLabel)}</span>
-                  : <span className={styles.freddPlaceholder}>Click to select a termâ€¦</span>
+                  : <span className={styles.freddPlaceholder}>Click to select a term</span>
                 }
               </div>
               <IconButton
